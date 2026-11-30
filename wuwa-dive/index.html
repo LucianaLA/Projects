@@ -1,0 +1,50 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WuWa Etheric Sea Dive</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main id="game">
+    <header>
+      <h1>WuWa Etheric Sea Dive</h1>
+      <div id="hud">
+        <span id="prompt-counter">Prompt 1 / 5</span>
+        <span id="score">Score: 0</span>
+        <span id="timer">25s</span>
+      </div>
+    </header>
+
+    <section id="screen-start" class="screen active">
+      <p>Daily Wuthering Waves trivia. One correct answer per prompt &mdash; rarer answers score higher. Keep trying until the timer runs out.</p>
+      <button id="btn-start">Start Dive</button>
+    </section>
+
+    <section id="screen-play" class="screen">
+      <h2 id="prompt-text">Loading...</h2>
+      <input type="text" id="answer-input" placeholder="Type your answer and press Enter" autocomplete="off" />
+      <div id="suggestion-box" class="suggestion">
+        Did you mean <span id="suggestion-term" class="suggestion-term"></span>?
+        <span class="suggestion-hint">click or press Enter to use it, Esc to dismiss</span>
+      </div>
+      <ul id="answer-log"></ul>
+      <button id="btn-next">Next &rarr;</button>
+    </section>
+
+    <section id="screen-end" class="screen">
+      <h2>Dive Complete</h2>
+      <p id="final-score">Score: 0</p>
+      <p id="final-depth">Depth: 0m</p>
+      <p id="final-streak">Streak: 0 days</p>
+      <button id="btn-again">Play Again</button>
+    </section>
+  </main>
+
+  <script src="js/storage.js"></script>
+  <script src="js/scorer.js"></script>
+  <script src="js/data-loader.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

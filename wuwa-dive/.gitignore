@@ -1,0 +1,18 @@
+# Raw game text (Kuro's copyrighted material): keep local, commit counts only.
+# "**/" also catches stray nested copies like data/lore/data/raw/
+**/data/
+
+# Downloaded or zipped source data
+*.zip
+*.7z
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local secrets / editor / OS junk
+.env
+.vscode/
+.DS_Store
+Thumbs.db
