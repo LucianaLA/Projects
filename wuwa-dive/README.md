@@ -1,19 +1,25 @@
-﻿# WuWa Krillion
+# WuWa Etheric Sea Dive
 
-Daily Wuthering Waves trivia, Krillion-style.
+A daily Wuthering Waves trivia game. Seven prompts a day, one answer each. The rarer your answer, the deeper you dive.
 
-## Add a new day
-Edit data/prompts.json and add an entry with `"id": "YYYY-MM-DD"` and a `prompts` array.
-If today has no entry, the game falls back to the first entry in the file.
+## How it plays
+- 7 prompts per day, 25 seconds of air per prompt
+- Type one answer; a fuzzy-match suggestion offers a correction before you submit
+- Wrong answers don't end the prompt: keep trying until you hit or the air runs out
+- Press **Descend** to move on to the next prompt
 
 ## Tiers and points
-- plankton: 10
-- schooler: 25
-- deep_cut: 50
-- rare: 75
-- one_in_a_krillion: 100
+| Tier | Points |
+|---|---|
+| Murmur | 10 |
+| Ripple | 25 |
+| Echo | 50 |
+| Deep Echo | 75 |
+| Tacet | 100 |
 
-## Run locally
-fetch() will fail on file:// URLs, so serve over HTTP:
-  python -m http.server 8000
-Then open http://localhost:8000
+Answers are scored by how rare they are. Starting rarity is estimated from how often each term appears in Wuthering Waves lore text, then adjusted by hand.
+
+## Project
+A static site with no backend: plain HTML, CSS and JavaScript, with prompts and answers stored as JSON.
+
+Raw game text used for the rarity estimates is not included in this repo.
