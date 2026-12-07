@@ -3,23 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WuWa Etheric Sea Dive</title>
+  <title>WuWa Krillion</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <main id="game">
     <header>
-      <h1>WuWa Etheric Sea Dive</h1>
+      <h1>WuWa Krillion</h1>
       <div id="hud">
-        <span id="prompt-counter">Prompt 1 / 5</span>
-        <span id="score">Score: 0</span>
+        <span id="prompt-counter">Prompt 1 / 7</span>
+        <span id="score">0</span>
         <span id="timer">25s</span>
       </div>
     </header>
 
     <section id="screen-start" class="screen active">
-      <p>Daily Wuthering Waves trivia. One correct answer per prompt &mdash; rarer answers score higher. Keep trying until the timer runs out.</p>
-      <button id="btn-start">Start Dive</button>
+      <div class="hero">
+        <p class="hero-tagline">How deep does your Wuthering Waves knowledge go?</p>
+        <p class="hero-desc">Seven prompts. One answer each. Rare answers sink deeper &mdash; and score higher.</p>
+      </div>
+      <button id="btn-start">Start the Dive</button>
     </section>
 
     <section id="screen-play" class="screen">
@@ -35,9 +38,30 @@
 
     <section id="screen-end" class="screen">
       <h2>Dive Complete</h2>
-      <p id="final-score">Score: 0</p>
-      <p id="final-depth">Depth: 0m</p>
+
+      <div id="final-score-display">
+        <div class="final-depth-label">Final Score</div>
+        <div id="final-depth-big">0</div>
+        <div class="final-depth-unit">pts</div>
+      </div>
+
+      <div id="depth-meter">
+        <div id="depth-bar">
+          <div class="depth-segment" data-tier="murmur"><span class="seg-label">Murmur</span><span class="seg-pts">10</span></div>
+          <div class="depth-segment" data-tier="ripple"><span class="seg-label">Ripple</span><span class="seg-pts">25</span></div>
+          <div class="depth-segment" data-tier="echo"><span class="seg-label">Echo</span><span class="seg-pts">50</span></div>
+          <div class="depth-segment" data-tier="deep_echo"><span class="seg-label">Deep Echo</span><span class="seg-pts">75</span></div>
+          <div class="depth-segment" data-tier="tacet"><span class="seg-label">Tacet</span><span class="seg-pts">100</span></div>
+        </div>
+        <div id="depth-marker"></div>
+      </div>
+
+      <p id="percentile-text">You dove deeper than <span id="percentile-num">0</span>% of the answer pool.</p>
       <p id="final-streak">Streak: 0 days</p>
+
+      <h3 id="answer-bank-title">Your Answers</h3>
+      <div id="answer-bank"></div>
+
       <button id="btn-again">Play Again</button>
     </section>
   </main>

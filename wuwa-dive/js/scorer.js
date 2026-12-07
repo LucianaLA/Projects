@@ -14,6 +14,8 @@ const TIER_LABELS = {
   tacet: 'Tacet'
 };
 
+const TIER_ORDER = ['murmur', 'ripple', 'echo', 'deep_echo', 'tacet'];
+
 const Scorer = (function () {
   function normalize(str) {
     return (str == null ? '' : String(str))
@@ -27,17 +29,12 @@ const Scorer = (function () {
       .trim();
   }
 
-  // Optimal-string-alignment Damerau-Levenshtein.
-  // A swapped adjacent pair ("verian" vs "verina") counts as 1 edit, not 2.
   function editDistance(a, b) {
     const m = a.length, n = b.length;
     if (!m) return n;
     if (!n) return m;
     const d = [];
-    for (let i = 0; i <= m; i++) {
-      d.push(new Array(n + 1).fill(0));
-      d[i][0] = i;
-    }
+    for (let i = 0; i <= m; i++) { d.push(new Array(n + 1).fill(0)); d[i][0] = i; }
     for (let j = 0; j <= n; j++) d[0][j] = j;
     for (let i = 1; i <= m; i++) {
       for (let j = 1; j <= n; j++) {
@@ -71,23 +68,16 @@ const Scorer = (function () {
     const norm = normalize(input);
     if (!norm) return null;
 
-    // Pass 1: exact match against term or any alias.
     for (let i = 0; i < answers.length; i++) {
       const a = answers[i];
       const terms = termsOf(a);
       for (let k = 0; k < terms.length; k++) {
         if (normalize(terms[k]) === norm) {
-          return {
-            tier: a.tier,
-            points: TIER_POINTS[a.tier] || 0,
-            term: a.term,
-            corrected: false
-          };
+          return { tier: a.tier, points: TIER_POINTS[a.tier] || 0, term: a.term, corrected: false };
         }
       }
     }
 
-    // Pass 2: fuzzy. Short inputs never fuzzy-match.
     if (norm.length < 3) return null;
     let best = null;
     for (let i = 0; i < answers.length; i++) {
@@ -97,23 +87,15 @@ const Scorer = (function () {
         const nt = normalize(terms[k]);
         if (!nt) continue;
         const dist = editDistance(norm, nt);
-        const allowed = maxEdits(nt.length);
-        if (dist > allowed) continue;
+        if (dist > maxEdits(nt.length)) continue;
         if (!best || dist < best.dist) best = { dist: dist, answer: a };
       }
     }
     if (!best) return null;
-    return {
-      tier: best.answer.tier,
-      points: TIER_POINTS[best.answer.tier] || 0,
-      term: best.answer.term,
-      corrected: true
-    };
+    return { tier: best.answer.tier, points: TIER_POINTS[best.answer.tier] || 0, term: best.answer.term, corrected: true };
   }
 
-  function tierLabel(tier) {
-    return TIER_LABELS[tier] || tier;
-  }
+  function tierLabel(tier) { return TIER_LABELS[tier] || tier; }
 
-  return { normalize: normalize, checkAnswer: checkAnswer, tierLabel: tierLabel };
+  return { normalize, checkAnswer, tierLabel };
 })();

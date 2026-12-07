@@ -7,7 +7,8 @@
   active: false,
   awaitingNext: false,
   pendingSuggestion: null,
-  nextReadyAt: 0
+  nextReadyAt: 0,
+  answersLog: []
 };
 
 const els = {
@@ -25,9 +26,11 @@ const els = {
   timer: document.getElementById('timer'),
   suggestionBox: document.getElementById('suggestion-box'),
   suggestionTerm: document.getElementById('suggestion-term'),
-  finalScore: document.getElementById('final-score'),
-  finalDepth: document.getElementById('final-depth'),
-  finalStreak: document.getElementById('final-streak')
+  finalDepthBig: document.getElementById('final-depth-big'),
+  finalStreak: document.getElementById('final-streak'),
+  percentileNum: document.getElementById('percentile-num'),
+  depthMarker: document.getElementById('depth-marker'),
+  answerBank: document.getElementById('answer-bank')
 };
 
 function showScreen(name) {
@@ -37,12 +40,54 @@ function showScreen(name) {
   if (name === 'end') els.endScreen.classList.add('active');
 }
 
+function rebalanceTiers(prompts, blocklist) {
+  blocklist = (blocklist || []).map(s => s.toLowerCase());
+  const TIERS = ['murmur', 'ripple', 'echo', 'deep_echo'];
+
+  for (const p of prompts) {
+    if (p.skip_rebalance) continue;
+    const answers = p.answers;
+    if (answers.length < 5) continue;
+
+    // Sort by share descending — obvious answers first
+    const sorted = answers.slice().sort((a, b) => (b.share || 0) - (a.share || 0));
+
+    // Pick tacet: explicit is_deepest flag wins, else lowest share not on blocklist
+    let tacet = sorted.find(a => a.is_deepest === true);
+    if (!tacet) {
+      for (let i = sorted.length - 1; i >= 0; i--) {
+        const t = (sorted[i].term || '').toLowerCase();
+        if (!blocklist.some(b => t.includes(b))) { tacet = sorted[i]; break; }
+      }
+    }
+
+    // Split remaining answers evenly across 4 tiers
+    const others = sorted.filter(a => a !== tacet);
+    const base = Math.floor(others.length / 4);
+    const remainder = others.length - base * 4;
+    const counts = [base, base, base, base];
+    for (let i = 0; i < remainder; i++) counts[i]++;
+
+    let idx = 0;
+    for (let t = 0; t < 4; t++) {
+      for (let i = 0; i < counts[t]; i++, idx++) others[idx].tier = TIERS[t];
+    }
+
+    if (tacet) tacet.tier = 'tacet';
+  }
+}
+
 async function startGame() {
   const data = await DataLoader.getToday();
   state.prompts = data.prompts;
+  rebalanceTiers(state.prompts, [
+    "dhalifa's cherished item",
+    "who are the"
+  ]);
   state.current = 0;
   state.score = 0;
-  els.score.textContent = 'Score: 0';
+  state.answersLog = [];
+  els.score.textContent = '0';
   showScreen('play');
   loadPrompt();
 }
@@ -82,31 +127,18 @@ function startTimer() {
 
 function submitAnswer() {
   if (!state.active || state.awaitingNext) return;
-
-  // If a suggestion is pending, this Enter confirms it instead of submitting.
-  if (state.pendingSuggestion) {
-    acceptSuggestion();
-    return;
-  }
-
+  if (state.pendingSuggestion) { acceptSuggestion(); return; }
   const input = els.answerInput.value.trim();
   if (!input) return;
   const p = state.prompts[state.current];
   const result = Scorer.checkAnswer(input, p.answers);
 
-  if (result && result.corrected) {
-    // Fuzzy match: ask the user to confirm before submitting.
-    showSuggestion(result);
-    return;
-  }
-
+  if (result && result.corrected) { showSuggestion(result); return; }
   if (result) {
-    // Exact match: submit normally.
     state.score += result.points;
-    els.score.textContent = 'Score: ' + state.score;
+    els.score.textContent = String(state.score);
     endPrompt(result, input);
   } else {
-    // No match: log it and let them keep trying.
     const li = document.createElement('li');
     li.className = 'miss';
     li.textContent = 'x ' + input;
@@ -145,9 +177,17 @@ function endPrompt(result, rawInput) {
   state.active = false;
   els.answerInput.disabled = true;
 
+  state.answersLog.push({
+    promptIndex: state.current,
+    tier: result ? result.tier : null,
+    points: result ? result.points : 0,
+    term: result ? result.term : null,
+    rawInput: rawInput
+  });
+
   const li = document.createElement('li');
   if (result) {
-    li.className = 'hit';
+    li.className = 'hit tier-' + result.tier;
     li.textContent = '+ ' + result.term + ' (' + Scorer.tierLabel(result.tier) + ', +' + result.points + ' pts)' + (result.corrected ? ' (auto-corrected)' : '');
   } else {
     li.className = 'miss';
@@ -156,9 +196,7 @@ function endPrompt(result, rawInput) {
   els.answerLog.appendChild(li);
 
   els.btnNext.style.display = 'inline-block';
-  setTimeout(() => {
-    if (state.awaitingNext) els.btnNext.focus();
-  }, 150);
+  setTimeout(() => { if (state.awaitingNext) els.btnNext.focus(); }, 150);
 }
 
 function nextPrompt() {
@@ -168,14 +206,139 @@ function nextPrompt() {
   loadPrompt();
 }
 
+// ---- Percentile + depth marker ----
+
+function computePercentile() {
+  let totalShare = 0, beatenShare = 0;
+  for (const entry of state.answersLog) {
+    const prompt = state.prompts[entry.promptIndex];
+    if (!prompt || !entry.tier) continue;
+    const answers = prompt.answers;
+    const promptTotal = answers.reduce((s, a) => s + (a.share || 0), 0);
+    if (promptTotal <= 0) continue;
+    const playerIdx = TIER_ORDER.indexOf(entry.tier);
+    let beaten = 0;
+    for (const a of answers) {
+      const aIdx = TIER_ORDER.indexOf(a.tier);
+      const share = a.share || 0;
+      if (aIdx < playerIdx) beaten += share;
+      else if (aIdx === playerIdx) beaten += share * 0.5;
+    }
+    totalShare += promptTotal;
+    beatenShare += beaten;
+  }
+  return totalShare > 0 ? Math.round((beatenShare / totalShare) * 100) : 0;
+}
+
+function renderDepthMarker() {
+  const maxScore = state.prompts.length * 100;
+  const pct = maxScore > 0 ? Math.min(100, (state.score / maxScore) * 100) : 0;
+  els.depthMarker.style.left = pct + '%';
+}
+
+// ---- Answer bank ----
+
+function renderAnswerBank() {
+  els.answerBank.innerHTML = '';
+  for (const entry of state.answersLog) {
+    const prompt = state.prompts[entry.promptIndex];
+    const card = document.createElement('div');
+    card.className = 'prompt-card' + (entry.tier ? ' tier-' + entry.tier : ' tier-none');
+
+    const header = document.createElement('div');
+    header.className = 'prompt-header';
+
+    const question = document.createElement('div');
+    question.className = 'prompt-question';
+    question.textContent = prompt.prompt;
+
+    const yourAnswer = document.createElement('div');
+    yourAnswer.className = 'prompt-your-answer';
+    if (entry.term) {
+      yourAnswer.innerHTML = 'You said <strong>' + entry.term + '</strong>' +
+        ' <span class="badge">' + Scorer.tierLabel(entry.tier) + '</span>' +
+        ' <span class="pts">+' + entry.points + '</span>';
+    } else {
+      yourAnswer.innerHTML = '<em>Timed out</em> <span class="pts">+0</span>';
+    }
+
+    header.appendChild(question);
+    header.appendChild(yourAnswer);
+    card.appendChild(header);
+
+    const expandBtn = document.createElement('button');
+    expandBtn.className = 'expand-btn';
+    expandBtn.textContent = 'Show all answers';
+    card.appendChild(expandBtn);
+
+    const details = document.createElement('div');
+    details.className = 'prompt-details';
+    details.hidden = true;
+
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'answer-search';
+    search.placeholder = 'Search answers...';
+    details.appendChild(search);
+
+    const list = document.createElement('ul');
+    list.className = 'all-answers';
+
+    const sorted = prompt.answers.slice().sort((a, b) => {
+      const ai = TIER_ORDER.indexOf(a.tier);
+      const bi = TIER_ORDER.indexOf(b.tier);
+      if (ai !== bi) return ai - bi;
+      return (b.share || 0) - (a.share || 0);
+    });
+
+    const totalShare = prompt.answers.reduce((s, a) => s + (a.share || 0), 0);
+
+    for (const a of sorted) {
+      const li = document.createElement('li');
+      li.className = 'ans tier-' + a.tier;
+      const sharePct = totalShare > 0 ? ((a.share || 0) / totalShare) * 100 : 0;
+      const searchable = [a.term].concat(a.aliases || []).join(' ').toLowerCase();
+      li.dataset.term = searchable;
+      const isYou = entry.term && a.term === entry.term;
+      if (isYou) li.classList.add('is-you');
+      li.innerHTML =
+        '<span class="ans-term">' + a.term + '</span>' +
+        '<span class="ans-tier-badge tier-' + a.tier + '">' + Scorer.tierLabel(a.tier) + '</span>' +
+        '<span class="ans-share">' + sharePct.toFixed(1) + '%</span>' +
+        (isYou ? '<span class="you-tag">you</span>' : '');
+      list.appendChild(li);
+    }
+
+    details.appendChild(list);
+    card.appendChild(details);
+
+    expandBtn.addEventListener('click', () => {
+      details.hidden = !details.hidden;
+      expandBtn.textContent = details.hidden ? 'Show all answers' : 'Hide answers';
+      if (!details.hidden) search.focus();
+    });
+
+    search.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      list.querySelectorAll('li').forEach(li => {
+        li.style.display = (!q || li.dataset.term.includes(q)) ? '' : 'none';
+      });
+    });
+
+    els.answerBank.appendChild(card);
+  }
+}
+
 function endGame() {
   clearInterval(state.timer);
   state.active = false;
   state.awaitingNext = false;
   clearSuggestion();
-  const depth = state.score * 10;
-  els.finalScore.textContent = 'Score: ' + state.score;
-  els.finalDepth.textContent = 'Depth: ' + depth + 'm';
+
+  els.finalDepthBig.textContent = String(state.score);
+  els.percentileNum.textContent = String(computePercentile());
+  renderDepthMarker();
+  renderAnswerBank();
 
   const today = DataLoader.todayKey();
   const last = Storage.getLastPlayed();
@@ -197,26 +360,22 @@ function endGame() {
     Storage.setLastPlayed(today);
   }
 
-  if (depth > Storage.getBestDepth()) Storage.setBestDepth(depth);
+  if (state.score > Storage.getBestDepth()) Storage.setBestDepth(state.score);
   els.finalStreak.textContent = 'Streak: ' + streak + ' day' + (streak === 1 ? '' : 's');
   showScreen('end');
 }
+
+// ---- Listeners ----
 
 els.startBtn.addEventListener('click', startGame);
 els.againBtn.addEventListener('click', startGame);
 els.btnNext.addEventListener('click', nextPrompt);
 
 els.answerInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    submitAnswer();
-  } else if (e.key === 'Escape' && state.pendingSuggestion) {
-    clearSuggestion();
-  }
+  if (e.key === 'Enter') { e.preventDefault(); submitAnswer(); }
+  else if (e.key === 'Escape' && state.pendingSuggestion) clearSuggestion();
 });
 
-// Any real keystroke in the input dismisses the suggestion, so the player
-// can go back to editing their answer instead of accepting the correction.
 els.answerInput.addEventListener('input', () => {
   if (state.pendingSuggestion) clearSuggestion();
 });
@@ -225,22 +384,16 @@ els.suggestionBox.addEventListener('click', () => {
   if (state.pendingSuggestion) acceptSuggestion();
 });
 
-// Enter also advances once the current prompt has ended.
-// The 300ms guard in endPrompt stops the Enter that submitted the answer
-// from leaking into this handler and skipping the confirmation.
+els.btnNext.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') e.preventDefault();
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   if (!state.awaitingNext || state.active) return;
   if (Date.now() < state.nextReadyAt) return;
   e.preventDefault();
   nextPrompt();
-});
-
-
-// Belt and braces: ignore Enter on the Next button for the first moments
-// after it appears, so a stray keypress can't skip the confirmation.
-els.btnNext.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') e.preventDefault();
 });
 
 showScreen('start');

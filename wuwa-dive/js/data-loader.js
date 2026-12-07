@@ -2,7 +2,7 @@
   cache: null,
   async load() {
     if (this.cache) return this.cache;
-    const res = await fetch('data/prompts.json');
+    const res = await fetch('data/prompts.json?v=' + Date.now());
     this.cache = await res.json();
     return this.cache;
   },
