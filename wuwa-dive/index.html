@@ -4,17 +4,30 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WuWa Krillion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" /> -->
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <main id="game">
+    <!-- Solaris Cipher Background Decor -->
+    <div id="solaris-cipher" aria-hidden="true">
+      wuthering waves<br>
+      resonance lament tacet<br>
+      black shores sentinel<br>
+      echo forte threnodian
+    </div>
     <header>
       <h1>WuWa Krillion</h1>
       <div id="hud">
         <span id="prompt-counter">Prompt 1 / 7</span>
         <span id="score">0</span>
         <span id="timer">25s</span>
+        <button id="btn-mute" class="icon-btn" title="Toggle sound">&#128266;</button>
       </div>
+      <div id="timer-bar"><div id="timer-fill"></div></div>
     </header>
 
     <section id="screen-start" class="screen active">
@@ -26,7 +39,10 @@
     </section>
 
     <section id="screen-play" class="screen">
-      <h2 id="prompt-text">Loading...</h2>
+      <div class="prompt-frame">
+        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+        <h2 id="prompt-text">Loading...</h2>
+      </div>
       <input type="text" id="answer-input" placeholder="Type your answer and press Enter" autocomplete="off" />
       <div id="suggestion-box" class="suggestion">
         Did you mean <span id="suggestion-term" class="suggestion-term"></span>?
@@ -57,6 +73,14 @@
       </div>
 
       <p id="percentile-text">You dove deeper than <span id="percentile-num">0</span>% of the answer pool.</p>
+      <div id="percentile-bar-wrap">
+        <span class="pct-label">0%</span>
+        <div id="percentile-bar">
+          <div id="percentile-fill"></div>
+          <div id="percentile-marker"></div>
+        </div>
+        <span class="pct-label">100%</span>
+      </div>
       <p id="final-streak">Streak: 0 days</p>
 
       <h3 id="answer-bank-title">Your Answers</h3>
@@ -66,6 +90,7 @@
     </section>
   </main>
 
+  <script src="js/sfx.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/scorer.js"></script>
   <script src="js/data-loader.js"></script>
